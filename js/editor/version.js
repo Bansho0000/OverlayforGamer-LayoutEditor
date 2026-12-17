@@ -12,12 +12,12 @@ export const EDITOR_VERSION = '0.1.0';
 export const SUPPORTED_FORMAT_VERSION = 1;
 
 /**
- * Plugin that can load the files this editor writes. The current plugin
- * (v0.3.0) cannot load custom layouts; the first version that can is not
- * released yet. Change `released` and `minVersion` when it is.
+ * Plugin that can load the files this editor writes: v0.4.0 and later.
+ * v0.3.0 and older cannot load custom layouts. `released: false` would show
+ * the version as planned, not released yet.
  */
 export const PLUGIN_SUPPORT = Object.freeze({
   minVersion: '0.4.0',
-  released: false,
+  released: true,
   currentWithoutSupport: '0.3.0',
 });
