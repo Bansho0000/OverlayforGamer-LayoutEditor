@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+<!-- Copyright (C) 2026 Overlay for Gamer Contributors -->
+<!-- Overlay for Gamer custom layout editor. Plain HTML / CSS / ES modules,
+     no build step. Every path is relative, so the folder works under any
+     sub path (for example /OFG-Editor/). The page
+     never connects anywhere after loading (connect-src 'none'). -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Overlay for Gamer カスタムレイアウトエディター</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/editor.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body data-mode="edit">
+<a class="skip-link" href="#viewport" data-i18n="app.skip">編集領域へ移動</a>
+
+<!-- Single-row studio top bar -->
+<header class="app-header">
+  <div class="header-left">
+    <div class="brand" data-i18n-title="app.title">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="2" width="7" height="7" rx="2"/><rect x="11" y="2" width="7" height="7" rx="2" class="accent"/><rect x="2" y="11" width="16" height="7" rx="2"/></svg>
+      </span>
+      <span class="brand-title">OFG</span>
+    </div>
+    <span class="header-divider" aria-hidden="true"></span>
+    <div class="doc-identity">
+      <input type="text" id="doc-name-input" class="doc-name-input" autocomplete="off" spellcheck="false" data-i18n-aria="field.name">
+      <span id="header-device-badge" class="pill-badge device-pill"></span>
+      <span id="dirty-badge" class="dirty-badge" role="status"></span>
+    </div>
+  </div>
+
+  <nav class="header-center" role="group" data-i18n-aria="toolbar.file">
+    <button type="button" class="btn subtle" id="btn-template" data-i18n-title="tip.template">
+      <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="12" height="5" rx="1"/></svg>
+      <span data-i18n="btn.template">テンプレート</span>
+    </button>
+    <button type="button" class="btn subtle" id="btn-open" data-i18n-title="tip.open">
+      <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h3l1.5 1.5h4.5A1.5 1.5 0 0 1 14 6v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12V4.5Z"/></svg>
+      <span data-i18n="btn.open">開く</span>
+    </button>
+    <button type="button" class="btn subtle" id="btn-new" data-i18n-title="tip.new">
+      <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
+      <span data-i18n="btn.new">新規</span>
+    </button>
+  </nav>
+
+  <div class="header-right">
+    <button type="button" class="btn primary export-btn" id="btn-export" data-i18n-title="tip.export">
+      <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v7.5M5 7l3 3 3-3M3 12.5h10"/></svg>
+      <span data-i18n="btn.export">書き出す</span>
+    </button>
+    <label class="lang-picker" data-i18n-aria="lang.label">
+      <select id="lang-select" data-i18n-aria="lang.label">
+        <option value="ja">日本語</option>
+        <option value="en">English</option>
+      </select>
+    </label>
+    <button type="button" id="btn-help" class="btn icon ghost" data-i18n-title="btn.help">
+      <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 0 1 3.4.7c0 1.1-1.7 1.3-1.7 2.4"/><circle cx="8" cy="11.6" r="0.6" class="fill"/></svg>
+    </button>
+  </div>
+</header>
+
+<main class="workspace">
+  <!-- Left: quick key palette & elements list -->
+  <aside class="panel panel-left">
+    <section class="panel-section quick-add-section" aria-labelledby="h-quick-add">
+      <div class="section-head">
+        <h2 id="h-quick-add" data-i18n="quickAdd.title">クリックで追加</h2>
+      </div>
+      <button type="button" class="btn full press-add-btn edit-action" id="btn-press-add">
+        <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="3.5" width="13" height="9" rx="1.8"/><path d="M4.5 6.8h1M7.5 6.8h1M10.5 6.8h1M5 9.6h6"/></svg>
+        <span id="btn-press-add-text" data-i18n="btn.pressAdd">キーを押して追加</span>
+      </button>
+      <div id="quick-keys" class="quick-keys" role="group" data-i18n-aria="quickAdd.title"></div>
+      <div class="all-inputs-box">
+        <div class="search-input-wrap">
+          <svg class="ico search-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>
+          <input type="text" id="add-search" autocomplete="off" spellcheck="false" data-i18n-aria="quickAdd.search">
+          <button type="button" id="btn-search-clear" class="search-clear" hidden aria-label="Clear">×</button>
+        </div>
+        <div id="add-search-results" class="search-results" hidden></div>
+        <button type="button" class="btn full browse-keys-btn edit-action" id="btn-open-picker">
+          <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2.5" width="3" height="3" rx="0.7"/><rect x="6.5" y="2.5" width="3" height="3" rx="0.7"/><rect x="11" y="2.5" width="3" height="3" rx="0.7"/><rect x="2" y="7" width="3" height="3" rx="0.7"/><rect x="6.5" y="7" width="3" height="3" rx="0.7"/><rect x="11" y="7" width="3" height="3" rx="0.7"/><rect x="4" y="11.5" width="8" height="2.5" rx="0.7"/></svg>
+          <span id="btn-open-picker-text" data-i18n="quickAdd.all">すべてのキー一覧…</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="panel-section grow elements-section" aria-labelledby="h-elements">
+      <div class="section-head">
+        <h2 id="h-elements" data-i18n="panel.elements">部品一覧</h2>
+        <span id="element-count" class="count"></span>
+      </div>
+      <div id="element-list" class="element-list" role="listbox" tabindex="0" aria-multiselectable="true" data-i18n-aria="elements.listLabel"></div>
+      <p id="element-empty" class="empty-inline" data-i18n="canvas.emptyTitle" hidden>部品がありません</p>
+      <div class="order-bar" role="group" data-i18n-aria="field.order">
+        <button type="button" class="btn icon subtle edit-action needs-selection" data-order="front" data-i18n-title="order.front">
+          <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3.5h10M8 13V6M5 9l3-3 3 3"/></svg>
+        </button>
+        <button type="button" class="btn icon subtle edit-action needs-selection" data-order="forward" data-i18n-title="order.forward">
+          <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 12.5V4.5M5 7.5l3-3 3 3"/></svg>
+        </button>
+        <button type="button" class="btn icon subtle edit-action needs-selection" data-order="backward" data-i18n-title="order.backward">
+          <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v8M5 8.5l3 3 3-3"/></svg>
+        </button>
+        <button type="button" class="btn icon subtle edit-action needs-selection" data-order="back" data-i18n-title="order.back">
+          <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 12.5h10M8 3v7M5 7l3 3 3-3"/></svg>
+        </button>
+      </div>
+    </section>
+  </aside>
+
+  <!-- Centre: studio stage -->
+  <section class="stage">
+    <!-- Top floating toolbar -->
+    <div class="stage-floating-top" role="toolbar" data-i18n-aria="toolbar.label">
+      <div class="mode-switch" role="group" data-i18n-aria="mode.label">
+        <button type="button" class="mode-tab" id="btn-mode-edit" aria-pressed="true">
+          <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5 13 8l-4.5 1.2L7 13.5 3 2.5Z"/></svg>
+          <span data-i18n="mode.editShort">編集</span>
+        </button>
+        <button type="button" class="mode-tab live-tab" id="btn-press-test" aria-pressed="false">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span data-i18n="mode.pressTestShort">押下テスト</span>
+        </button>
+      </div>
+
+      <span class="bar-sep" aria-hidden="true"></span>
+
+      <div class="bar-group" role="group" data-i18n-aria="toolbar.history">
+        <button type="button" class="btn icon ghost edit-action" id="btn-undo" data-i18n-title="tip.undo">
+          <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5H10a3 3 0 1 1 0 6H7M6.5 4 4 6.5 6.5 9"/></svg>
+        </button>
+        <button type="button" class="btn icon ghost edit-action" id="btn-redo" data-i18n-title="tip.redo">
+          <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M11.5 6.5H6a3 3 0 1 0 0 6h3M9.5 4 12 6.5 9.5 9"/></svg>
+        </button>
+      </div>
+
+      <div id="context-actions" class="context-actions" hidden>
+        <span class="bar-sep" aria-hidden="true"></span>
+        <div class="bar-group" role="group" data-i18n-aria="toolbar.edit">
+          <button type="button" class="btn icon ghost edit-action needs-selection" id="btn-duplicate" data-i18n-title="tip.duplicate">
+            <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V4A1.5 1.5 0 0 0 9 2.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5"/></svg>
+          </button>
+          <button type="button" class="btn icon ghost danger edit-action needs-selection" id="btn-delete" data-i18n-title="tip.delete">
+            <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6 4.5V3h4v1.5M5 4.5l.6 8.5h4.8l.6-8.5"/></svg>
+          </button>
+        </div>
+        <div id="arrange-group" class="bar-group" role="group" data-i18n-aria="toolbar.arrange" hidden>
+          <span class="bar-sep" aria-hidden="true"></span>
+          <button type="button" class="btn icon ghost edit-action needs-two" data-align="left" data-i18n-title="align.left"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 2v16"/><rect x="5" y="4" width="10" height="4"/><rect x="5" y="11" width="6" height="4"/></svg></button>
+          <button type="button" class="btn icon ghost edit-action needs-two" data-align="hcenter" data-i18n-title="align.hcenter"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v16"/><rect x="4" y="4" width="12" height="4"/><rect x="6" y="11" width="8" height="4"/></svg></button>
+          <button type="button" class="btn icon ghost edit-action needs-two" data-align="right" data-i18n-title="align.right"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M17 2v16"/><rect x="5" y="4" width="10" height="4"/><rect x="9" y="11" width="6" height="4"/></svg></button>
+          <button type="button" class="btn icon ghost edit-action needs-two" data-align="top" data-i18n-title="align.top"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 3h16"/><rect x="4" y="5" width="4" height="10"/><rect x="11" y="5" width="4" height="6"/></svg></button>
+          <button type="button" class="btn icon ghost edit-action needs-two" data-align="vcenter" data-i18n-title="align.vcenter"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10h16"/><rect x="4" y="4" width="4" height="12"/><rect x="11" y="6" width="4" height="8"/></svg></button>
+          <button type="button" class="btn icon ghost edit-action needs-two" data-align="bottom" data-i18n-title="align.bottom"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 17h16"/><rect x="4" y="5" width="4" height="10"/><rect x="11" y="9" width="4" height="6"/></svg></button>
+          <button type="button" class="btn icon ghost edit-action needs-three" data-distribute="horizontal" data-i18n-title="distribute.horizontal"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="6" width="3" height="8"/><rect x="8.5" y="6" width="3" height="8"/><rect x="15" y="6" width="3" height="8"/></svg></button>
+          <button type="button" class="btn icon ghost edit-action needs-three" data-distribute="vertical" data-i18n-title="distribute.vertical"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="6" y="2" width="8" height="3"/><rect x="6" y="8.5" width="8" height="3"/><rect x="6" y="15" width="8" height="3"/></svg></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live banner for assign / press-test mode -->
+    <div id="mode-banner" class="mode-banner" hidden>
+      <div class="mode-banner-main">
+        <span class="live-dot pulse" aria-hidden="true"></span>
+        <div>
+          <p id="mode-banner-text"></p>
+          <p id="mode-banner-note" class="note"></p>
+        </div>
+        <button type="button" class="btn small" id="btn-mode-cancel" data-i18n="btn.cancel">キャンセル</button>
+      </div>
+      <div id="assign-zone" class="assign-zone" hidden data-i18n="assign.zone">ここでマウスのボタンを押すか、ホイールを回す</div>
+    </div>
+
+    <!-- Viewport with centred canvas & visual start overlay -->
+    <div id="viewport" class="viewport" tabindex="0" role="region" data-i18n-aria="canvas.label">
+      <div class="viewport-center">
+        <div id="canvas-wrap" class="canvas-wrap">
+          <div id="canvas-bg" class="canvas-bg bg-checker"></div>
+          <svg id="canvas" class="canvas" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>
+        </div>
+
+        <!-- Inline empty canvas prompt (when start overlay is closed but canvas has 0 elements) -->
+        <div id="canvas-empty-guide" class="canvas-empty-guide" hidden>
+          <p data-i18n="canvas.emptyOr">左のキーを押して追加するか、.ofg.json をドロップ</p>
+          <button type="button" class="btn subtle small" id="btn-empty-template" data-i18n="canvas.emptyAction">テンプレートを選ぶ</button>
+        </div>
+      </div>
+
+      <!-- Visual first-run start stage (replaces blocking text-only dialog) -->
+      <div id="start-overlay" class="start-overlay" hidden>
+        <div class="start-sheet">
+          <div class="start-head">
+            <h1 data-i18n="start.title">レイアウトをはじめよう</h1>
+            <p data-i18n="start.sub">テンプレートを選ぶか、好きなキーを並べて OBS 用の配置を作成します</p>
+          </div>
+
+          <div id="start-draft" class="start-draft-bar" hidden>
+            <div class="start-draft-info">
+              <strong data-i18n="start.draftTitle">前回の続きから再開</strong>
+              <span id="start-draft-text"></span>
+            </div>
+            <div class="start-draft-actions">
+              <button type="button" class="btn primary small" data-start-action="restore-draft" data-i18n="btn.restoreDraft">下書きを復元</button>
+              <button type="button" class="btn ghost small" data-start-action="discard-draft" data-i18n="btn.discardDraft">下書きを捨てる</button>
+            </div>
+          </div>
+
+          <div class="start-section-label" data-i18n="start.templates">テンプレートから始める</div>
+          <div id="start-template-cards" class="template-cards"></div>
+
+          <div class="start-secondary-row">
+            <button type="button" class="btn subtle" data-start-action="new-keyboardMouse" data-i18n="start.blankKm">空から作る（キーマウ）</button>
+            <button type="button" class="btn subtle" data-start-action="new-gamepad" data-i18n="start.blankPad">空から作る（ゲームパッド）</button>
+            <button type="button" class="btn subtle" data-start-action="open" data-i18n="start.openFile">.ofg.json を開く</button>
+          </div>
+          <p class="start-drop-hint" data-i18n="start.dropHint">または .ofg.json ファイルを画面にドロップ</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom floating bar: view controls right next to canvas -->
+    <div class="stage-floating-bottom">
+      <div class="bar-group" role="group" data-i18n-aria="toolbar.zoom" data-i18n-title="zoom.note">
+        <button type="button" class="btn icon ghost" id="btn-zoom-out" data-i18n-title="zoom.out">
+          <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9"/></svg>
+        </button>
+        <button type="button" class="btn ghost zoom-value" id="btn-zoom-reset" data-i18n-title="zoom.reset">100%</button>
+        <button type="button" class="btn icon ghost" id="btn-zoom-in" data-i18n-title="zoom.in">
+          <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9"/></svg>
+        </button>
+        <button type="button" class="btn icon ghost" id="btn-zoom-fit" data-i18n-title="zoom.fit">
+          <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg>
+        </button>
+      </div>
+
+      <span class="bar-sep" aria-hidden="true"></span>
+
+      <div class="bar-group grid-bar" role="group" data-i18n-aria="field.grid">
+        <label class="chip-toggle" data-i18n-title="field.grid">
+          <input type="checkbox" id="grid-enabled" checked>
+          <span data-i18n="field.gridShort">吸着</span>
+        </label>
+        <select id="grid-size" class="compact-select" data-i18n-aria="field.gridSize">
+          <option value="1">1px</option>
+          <option value="4">4px</option>
+          <option value="8" selected>8px</option>
+          <option value="16">16px</option>
+        </select>
+      </div>
+
+      <span class="bar-sep" aria-hidden="true"></span>
+
+      <div class="bar-group bg-swatches" role="group" data-i18n-aria="field.background">
+        <button type="button" class="bg-swatch swatch-checker" data-bg="checker" aria-pressed="true" data-i18n-title="bg.checker"></button>
+        <button type="button" class="bg-swatch swatch-white" data-bg="white" aria-pressed="false" data-i18n-title="bg.white"></button>
+        <button type="button" class="bg-swatch swatch-black" data-bg="black" aria-pressed="false" data-i18n-title="bg.black"></button>
+      </div>
+
+      <span class="bar-sep" aria-hidden="true"></span>
+
+      <button type="button" class="btn ghost dim-pill" id="btn-canvas-dim" data-i18n-title="btn.applyCanvas">320 × 160</button>
+    </div>
+
+    <!-- File drag-and-drop overlay -->
+    <div id="drop-overlay" class="drop-overlay" hidden>
+      <div class="drop-box">
+        <svg class="ico large" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14"/></svg>
+        <span data-i18n="canvas.dropOverlay">.ofg.json をドロップして開く</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Right: context-aware inspector (Element / Style & Canvas tabs) -->
+  <aside class="panel panel-right">
+    <div class="inspector-tabs" role="tablist">
+      <button type="button" role="tab" id="tab-btn-element" class="inspector-tab" aria-selected="false" aria-controls="tab-panel-element">
+        <span data-i18n="tab.element">選択部品</span>
+        <span id="tab-sel-count" class="tab-count" hidden></span>
+      </button>
+      <button type="button" role="tab" id="tab-btn-look" class="inspector-tab" aria-selected="true" aria-controls="tab-panel-look">
+        <span data-i18n="tab.look">見た目・設定</span>
+      </button>
+    </div>
+
+    <!-- Tab 1: Selected Element(s) -->
+    <div id="tab-panel-element" class="inspector-body" role="tabpanel" aria-labelledby="tab-btn-element" hidden>
+      <div id="sel-none" class="inspector-empty">
+        <svg class="ico empty-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3" stroke-dasharray="3 3"/><path d="M9 12h6"/></svg>
+        <p data-i18n="sel.noneShort">キャンバスか左の一覧から部品を選んでください</p>
+      </div>
+
+      <!-- Multi-selection panel -->
+      <div id="sel-multi-panel" class="inspector-group" hidden>
+        <div class="multi-header">
+          <strong id="sel-multi"></strong>
+        </div>
+        <div class="field">
+          <span class="field-label" data-i18n="field.align">整列・等間隔</span>
+          <div class="align-grid">
+            <button type="button" class="btn icon subtle edit-action needs-two" data-align="left" data-i18n-title="align.left"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 2v16"/><rect x="5" y="4" width="10" height="4"/><rect x="5" y="11" width="6" height="4"/></svg></button>
+            <button type="button" class="btn icon subtle edit-action needs-two" data-align="hcenter" data-i18n-title="align.hcenter"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v16"/><rect x="4" y="4" width="12" height="4"/><rect x="6" y="11" width="8" height="4"/></svg></button>
+            <button type="button" class="btn icon subtle edit-action needs-two" data-align="right" data-i18n-title="align.right"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M17 2v16"/><rect x="5" y="4" width="10" height="4"/><rect x="9" y="11" width="6" height="4"/></svg></button>
+            <button type="button" class="btn icon subtle edit-action needs-three" data-distribute="horizontal" data-i18n-title="distribute.horizontal"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="6" width="3" height="8"/><rect x="8.5" y="6" width="3" height="8"/><rect x="15" y="6" width="3" height="8"/></svg></button>
+            <button type="button" class="btn icon subtle edit-action needs-two" data-align="top" data-i18n-title="align.top"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 3h16"/><rect x="4" y="5" width="4" height="10"/><rect x="11" y="5" width="4" height="6"/></svg></button>
+            <button type="button" class="btn icon subtle edit-action needs-two" data-align="vcenter" data-i18n-title="align.vcenter"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10h16"/><rect x="4" y="4" width="4" height="12"/><rect x="11" y="6" width="4" height="8"/></svg></button>
+            <button type="button" class="btn icon subtle edit-action needs-two" data-align="bottom" data-i18n-title="align.bottom"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 17h16"/><rect x="4" y="5" width="4" height="10"/><rect x="11" y="9" width="4" height="6"/></svg></button>
+            <button type="button" class="btn icon subtle edit-action needs-three" data-distribute="vertical" data-i18n-title="distribute.vertical"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="6" y="2" width="8" height="3"/><rect x="6" y="8.5" width="8" height="3"/><rect x="6" y="15" width="8" height="3"/></svg></button>
+          </div>
+        </div>
+        <button type="button" class="btn full sample-btn" id="btn-sample-multi" data-i18n="btn.sampleShort">押して発光テスト</button>
+      </div>
+
+      <!-- Single-selection form -->
+      <div id="sel-form" class="inspector-group" hidden>
+        <div class="prop-block">
+          <div class="field">
+            <label for="el-input" data-i18n="field.input">入力</label>
+            <button type="button" class="btn full assign-btn" id="btn-assign">
+              <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="4" width="12" height="8" rx="1.5"/><path d="M5 7h1M8 7h1M11 7h1M5.5 9.5h5"/></svg>
+              <span id="btn-assign-text" data-i18n="btn.assign">キーを押して割り当て</span>
+            </button>
+            <select id="el-input" data-i18n-title="sel.inputNote"></select>
+          </div>
+        </div>
+
+        <div class="prop-block">
+          <div class="field" id="el-shape-field">
+            <span class="field-label" data-i18n="field.shape">形状</span>
+            <div class="segmented-control" role="group" data-i18n-aria="field.shape">
+              <button type="button" class="seg-btn shape-btn" data-shape="rect" aria-pressed="true" data-i18n="shape.rect">四角</button>
+              <button type="button" class="seg-btn shape-btn" data-shape="circle" aria-pressed="false" data-i18n="shape.circle">丸</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="el-label" data-i18n="field.label">ラベル</label>
+            <input type="text" id="el-label" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="field">
+            <label for="el-labelsize" data-i18n="field.labelSize">文字サイズ (px)</label>
+            <div class="inline-pair">
+              <label class="chip-toggle">
+                <input type="checkbox" id="el-labelsize-auto">
+                <span data-i18n="field.auto">自動</span>
+              </label>
+              <input type="text" inputmode="numeric" id="el-labelsize" autocomplete="off">
+            </div>
+          </div>
+        </div>
+
+        <div class="prop-block">
+          <span class="field-label" data-i18n="field.position">位置とサイズ</span>
+          <div class="xywh-grid">
+            <label class="num-cell"><span class="prefix" data-i18n="field.x">X</span><input type="text" inputmode="numeric" id="el-x" autocomplete="off"></label>
+            <label class="num-cell"><span class="prefix" data-i18n="field.y">Y</span><input type="text" inputmode="numeric" id="el-y" autocomplete="off"></label>
+            <label class="num-cell"><span class="prefix" data-i18n="field.width">幅</span><input type="text" inputmode="numeric" id="el-width" autocomplete="off"></label>
+            <label class="num-cell"><span class="prefix" data-i18n="field.height">高さ</span><input type="text" inputmode="numeric" id="el-height" autocomplete="off"></label>
+          </div>
+        </div>
+
+        <ul id="sel-warnings" class="warnings"></ul>
+
+        <div class="prop-block">
+          <button type="button" class="btn full sample-btn" id="btn-sample" data-i18n-title="sel.sampleNote" data-i18n="btn.sampleShort">押して発光テスト</button>
+        </div>
+
+        <details class="advanced-details">
+          <summary data-i18n="field.advanced">詳細</summary>
+          <div class="field">
+            <label for="el-id" data-i18n="field.id">ID</label>
+            <input type="text" id="el-id" autocomplete="off" spellcheck="false">
+          </div>
+        </details>
+      </div>
+    </div>
+
+    <!-- Tab 2: Preview Style & Canvas Settings -->
+    <div id="tab-panel-look" class="inspector-body" role="tabpanel" aria-labelledby="tab-btn-look">
+      <section class="panel-section">
+        <div class="section-head">
+          <h2 data-i18n="panel.preview">見た目の確認</h2>
+          <span class="pill-badge muted-pill" data-i18n="preview.badge" data-i18n-title="preview.badgeTip">プレビュー専用</span>
+        </div>
+
+        <div class="field">
+          <span class="field-label" data-i18n="field.style">スタイル</span>
+          <div id="style-segmented" class="segmented-control" role="group" data-i18n-aria="field.style"></div>
+        </div>
+
+        <div class="field">
+          <div class="label-row">
+            <label for="color-select" data-i18n="field.color">カラー</label>
+            <span id="color-current-name" class="current-val"></span>
+          </div>
+          <div id="color-swatches" class="color-swatches" role="group" data-i18n-aria="field.color"></div>
+          <select id="color-select" class="color-select" data-i18n-aria="field.color"></select>
+        </div>
+
+        <div class="field" id="kb-layout-field">
+          <span class="field-label" data-i18n="field.keyboardLayout" data-i18n-title="preview.kbNote">キーボード配列</span>
+          <div id="kb-segmented" class="segmented-control" role="group" data-i18n-aria="field.keyboardLayout"></div>
+        </div>
+
+        <p class="micro-note" data-i18n="preview.paidNote">有料スキンは従来どおり固定レイアウトで利用できます。</p>
+      </section>
+
+      <section class="panel-section">
+        <div class="section-head">
+          <h2 data-i18n="panel.layout">レイアウト</h2>
+          <span id="layout-device" class="count"></span>
+        </div>
+        <div class="field">
+          <label for="layout-name" data-i18n="field.name">レイアウト名</label>
+          <input type="text" id="layout-name" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="field">
+          <span class="field-label" data-i18n="field.canvasSize">キャンバスサイズ</span>
+          <div class="canvas-size-row">
+            <label class="num-cell"><span class="prefix">W</span><input type="text" inputmode="numeric" id="canvas-width" autocomplete="off" data-i18n-aria="field.canvasWidth"></label>
+            <label class="num-cell"><span class="prefix">H</span><input type="text" inputmode="numeric" id="canvas-height" autocomplete="off" data-i18n-aria="field.canvasHeight"></label>
+            <button type="button" class="btn small edit-action" id="btn-canvas-apply" data-i18n="btn.applyShort" data-i18n-title="btn.applyCanvas">適用</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </aside>
+</main>
+
+<footer class="app-footer">
+  <p id="status" class="status" role="status" aria-live="polite"></p>
+  <div class="footer-info">
+    <span id="draft-status"></span>
+    <span id="version-info"></span>
+    <span class="local-pill" data-i18n="footer.local" data-i18n-title="footer.localTip">ブラウザ内完結</span>
+  </div>
+</footer>
+
+<input type="file" id="file-input" accept=".json,application/json" hidden>
+
+<!-- Dialogs (in-page; no alert / confirm) -->
+<dialog id="dlg-new" class="dialog" aria-labelledby="dlg-new-title">
+  <form method="dialog" id="form-new">
+    <h2 id="dlg-new-title" data-i18n="dlg.new.title">新規作成</h2>
+    <p class="hint" data-i18n="dlg.new.lead"></p>
+    <fieldset class="field segmented">
+      <legend data-i18n="field.device">機器</legend>
+      <label><input type="radio" name="new-device" value="keyboardMouse" checked> <span data-i18n="device.keyboardMouse">キーボード＋マウス</span></label>
+      <label><input type="radio" name="new-device" value="gamepad"> <span data-i18n="device.gamepad">ゲームパッド</span></label>
+    </fieldset>
+    <div class="field">
+      <label for="new-name" data-i18n="field.layoutName">名前</label>
+      <input type="text" id="new-name" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="field-grid two">
+      <div class="field"><label for="new-width" data-i18n="field.canvasWidth">幅</label><input type="text" inputmode="numeric" id="new-width" autocomplete="off"></div>
+      <div class="field"><label for="new-height" data-i18n="field.canvasHeight">高さ</label><input type="text" inputmode="numeric" id="new-height" autocomplete="off"></div>
+    </div>
+    <p id="new-error" class="error-text" role="alert" hidden></p>
+    <div class="dialog-actions">
+      <button type="button" class="btn" data-action="cancel" data-i18n="btn.cancel">キャンセル</button>
+      <button type="submit" class="btn primary" value="create" data-i18n="btn.create">作成</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlg-picker" class="dialog wide picker-dialog" aria-labelledby="dlg-picker-title">
+  <div class="picker-header">
+    <div>
+      <h2 id="dlg-picker-title" data-i18n="picker.title">すべてのキーから追加</h2>
+      <p class="picker-sub" data-i18n="picker.sub">クリックしたキーをそのままキャンバスに追加します（続けていくつでも選べます）</p>
+    </div>
+    <div class="search-input-wrap picker-search">
+      <svg class="ico search-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>
+      <input type="text" id="picker-search" autocomplete="off" spellcheck="false" data-i18n-aria="quickAdd.search">
+    </div>
+  </div>
+  <div id="picker-groups" class="picker-groups" role="tablist"></div>
+  <div id="picker-body" class="picker-body"></div>
+  <div class="dialog-actions picker-footer">
+    <span id="picker-added-status" class="picker-added-status"></span>
+    <button type="button" class="btn primary" data-action="close" data-i18n="picker.done">完了</button>
+  </div>
+</dialog>
+
+<dialog id="dlg-template" class="dialog wide" aria-labelledby="dlg-template-title">
+  <h2 id="dlg-template-title" data-i18n="dlg.template.title">テンプレートから作成</h2>
+  <div id="template-list" class="template-cards"></div>
+  <div class="dialog-actions">
+    <button type="button" class="btn" data-action="cancel" data-i18n="btn.cancel">キャンセル</button>
+  </div>
+</dialog>
+
+<dialog id="dlg-confirm" class="dialog" aria-labelledby="dlg-confirm-title">
+  <h2 id="dlg-confirm-title" data-i18n="dlg.confirm.title">保存していない変更があります</h2>
+  <p data-i18n="dlg.confirm.body"></p>
+  <div class="dialog-actions">
+    <button type="button" class="btn" data-action="cancel" data-i18n="btn.cancel">キャンセル</button>
+    <button type="button" class="btn danger" data-action="discard" data-i18n="btn.discard">変更を捨てて続ける</button>
+    <button type="button" class="btn primary" data-action="export" data-i18n="btn.exportFirst">書き出してから続ける</button>
+  </div>
+</dialog>
+
+<dialog id="dlg-error" class="dialog" aria-labelledby="dlg-error-title">
+  <h2 id="dlg-error-title"></h2>
+  <p id="dlg-error-text" class="error-text"></p>
+  <div class="dialog-actions">
+    <button type="button" class="btn primary" data-action="close" data-i18n="btn.close">閉じる</button>
+  </div>
+</dialog>
+
+<dialog id="dlg-obs" class="dialog" aria-labelledby="dlg-obs-title">
+  <h2 id="dlg-obs-title" data-i18n="dlg.obs.title">OBS で読み込む手順</h2>
+  <ol class="steps">
+    <li data-i18n="dlg.obs.step1"></li>
+    <li data-i18n="dlg.obs.step2"></li>
+    <li data-i18n="dlg.obs.step3"></li>
+    <li data-i18n="dlg.obs.step4"></li>
+    <li data-i18n="dlg.obs.step5"></li>
+  </ol>
+  <p id="obs-requires" class="note-box"></p>
+  <p class="hint" data-i18n="dlg.obs.offline"></p>
+  <div class="dialog-actions">
+    <button type="button" class="btn primary" data-action="close" data-i18n="btn.close">閉じる</button>
+  </div>
+</dialog>
+
+<dialog id="dlg-help" class="dialog wide" aria-labelledby="dlg-help-title">
+  <h2 id="dlg-help-title" data-i18n="dlg.help.title">使い方と情報</h2>
+  <h3 data-i18n="help.basics">基本の流れ</h3>
+  <ol class="steps">
+    <li data-i18n="help.basics1"></li>
+    <li data-i18n="help.basics2"></li>
+    <li data-i18n="help.basics3"></li>
+    <li data-i18n="help.basics4"></li>
+  </ol>
+  <h3 data-i18n="help.keys">キーボード操作</h3>
+  <ul>
+    <li data-i18n="help.key1"></li>
+    <li data-i18n="help.key2"></li>
+    <li data-i18n="help.key3"></li>
+  </ul>
+  <h3 data-i18n="help.about">この画面について</h3>
+  <p id="help-versions" class="versions"></p>
+  <p data-i18n="help.privacy"></p>
+  <p data-i18n="help.compat"></p>
+  <p data-i18n="help.draft"></p>
+  <p data-i18n="preview.paidNote"></p>
+  <div class="dialog-actions">
+    <button type="button" class="btn" data-action="obs" data-i18n="btn.obsSteps">OBS で読み込む手順</button>
+    <button type="button" class="btn primary" data-action="close" data-i18n="btn.close">閉じる</button>
+  </div>
+</dialog>
+</body>
+</html>
