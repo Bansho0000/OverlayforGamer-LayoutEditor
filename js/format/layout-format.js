@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 Overlay for Gamer Contributors
 //
-// Custom layout file (.ofg.json), format version 1: read (bytes -> checked
+// Custom layout file (.ofg.json), format versions 1 and 2: read (bytes -> checked
 // layout or error code + location) and write (layout -> canonical UTF-8
 // bytes without BOM). Same rules and results as the plugin
 // (src/logic/custom-layout-format.cpp); both are tested with the shared
@@ -12,7 +12,12 @@ import { makeError } from './errors.js';
 import { MAX_FILE_BYTES, findMember, pointerEscape, readJsonDocument } from './strict-json.js';
 
 export { MAX_FILE_BYTES };
+// Version 1: the layout only. Version 2 adds the look chosen when the file
+// was written (style, color). Layouts kept in the editor are version 1;
+// files written for the user are version 2.
 export const FORMAT_VERSION = 1;
+export const FORMAT_VERSION_WITH_LOOK = 2;
+export const LATEST_FORMAT_VERSION = 2;
 export const DEVICES = Object.freeze(['keyboardMouse', 'gamepad']);
 export const LIMITS = Object.freeze({
   canvasMax: 4096,
@@ -24,9 +29,11 @@ export const LIMITS = Object.freeze({
   nameMax: 64, // code points
   labelMax: 64, // code points
   idMax: 64,
+  lookIdMax: 64, // style / color IDs
 });
 
-const ROOT_KEYS = ['formatVersion', 'name', 'device', 'width', 'height', 'elements'];
+const ROOT_KEYS_V1 = ['formatVersion', 'name', 'device', 'width', 'height', 'elements'];
+const ROOT_KEYS_V2 = ['formatVersion', 'name', 'device', 'style', 'color', 'width', 'height', 'elements'];
 const ELEMENT_KEYS = ['id', 'type', 'shape', 'input', 'label', 'labelSize', 'x', 'y', 'width', 'height'];
 
 /** Input ID -> device ("keyboardMouse" | "gamepad"), from data/custom/inputs.json. */
@@ -95,6 +102,17 @@ function checkUnknownKeys(object, allowed, base) {
   }
 }
 
+// "style" / "color" (version 2): 1-64 characters, the same characters as element IDs.
+function getLookId(root, key) {
+  const path = `/${key}`;
+  const value = getString(root, key, path);
+  const node = findMember(root, key);
+  const len = codePointLength(value);
+  if (len < 1 || len > LIMITS.lookIdMax) fail('STRING_LENGTH', path, node.offset);
+  if (!ID_CHARS.test(value)) fail('INVALID_ID', path, node.offset);
+  return value;
+}
+
 function validateElement(v, index, layout, ids) {
   const base = `/elements/${index}`;
   if (v.kind !== 'object') fail('TYPE_MISMATCH', base, v.offset);
@@ -153,14 +171,19 @@ function validate(root, options) {
   if (version === undefined) fail('MISSING_FIELD', '/formatVersion', root.offset);
   if (version.kind !== 'number') fail('TYPE_MISMATCH', '/formatVersion', version.offset);
   if (!PLAIN_INTEGER.test(version.text)) fail('NUMBER_FORMAT', '/formatVersion', version.offset);
-  if (version.text !== '1') fail('UNSUPPORTED_VERSION', '/formatVersion', version.offset);
-  checkUnknownKeys(root, ROOT_KEYS, '');
+  if (version.text !== '1' && version.text !== '2') fail('UNSUPPORTED_VERSION', '/formatVersion', version.offset);
+  const withLook = version.text === '2';
+  checkUnknownKeys(root, withLook ? ROOT_KEYS_V2 : ROOT_KEYS_V1, '');
 
-  const layout = { formatVersion: FORMAT_VERSION };
+  const layout = { formatVersion: withLook ? FORMAT_VERSION_WITH_LOOK : FORMAT_VERSION };
   layout.name = getString(root, 'name', '/name');
   checkText(root, 'name', '/name', 1, LIMITS.nameMax);
   layout.device = getString(root, 'device', '/device');
   if (!DEVICES.includes(layout.device)) fail('UNKNOWN_DEVICE', '/device', findMember(root, 'device').offset);
+  if (withLook) {
+    layout.style = getLookId(root, 'style');
+    layout.color = getLookId(root, 'color');
+  }
   layout.width = getInteger(root, 'width', '/width', 1, LIMITS.canvasMax);
   layout.height = getInteger(root, 'height', '/height', 1, LIMITS.canvasMax);
 
@@ -233,14 +256,23 @@ function numberField(object, key, path) {
 
 function canonicalText(layout) {
   if (layout === null || typeof layout !== 'object' || Array.isArray(layout)) fail('TYPE_MISMATCH', '', null);
+  const version = numberField(layout, 'formatVersion', '/formatVersion');
   const lines = [
     '{',
-    `  "formatVersion": ${numberField(layout, 'formatVersion', '/formatVersion')},`,
+    `  "formatVersion": ${version},`,
     `  "name": ${textField(layout, 'name', '/name')},`,
     `  "device": ${textField(layout, 'device', '/device')},`,
+  ];
+  if (layout.formatVersion === FORMAT_VERSION_WITH_LOOK) {
+    lines.push(
+      `  "style": ${textField(layout, 'style', '/style')},`,
+      `  "color": ${textField(layout, 'color', '/color')},`,
+    );
+  }
+  lines.push(
     `  "width": ${numberField(layout, 'width', '/width')},`,
     `  "height": ${numberField(layout, 'height', '/height')},`,
-  ];
+  );
   const { elements } = layout;
   if (elements === undefined) fail('MISSING_FIELD', '/elements', null);
   if (!Array.isArray(elements)) fail('TYPE_MISMATCH', '/elements', null);
@@ -279,9 +311,10 @@ const utf8Encoder = new TextEncoder();
 
 /**
  * Write a layout in the canonical form (UTF-8, no BOM, LF). Only the members
- * of format version 1 are written; the result is read back with
+ * of the layout's format version are written (style and color only in
+ * version 2); the result is read back with
  * parseLayout, so the same rules apply as when reading.
- * @param {object} layout { formatVersion, name, device, width, height, elements: [...] }
+ * @param {object} layout { formatVersion, name, device, [style, color,] width, height, elements: [...] }
  * @param {{allowEmptyElements?: boolean}} [options]
  * @returns {{ok: true, bytes: Uint8Array} | {ok: false, error: import('./errors.js').LayoutError}}
  */

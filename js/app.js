@@ -125,6 +125,9 @@ const app = {
   modes: null,
   styleId: themes.defaultStyle,
   colorId: themes.defaultColor,
+  // Look (style|color) of the last file opened or exported: the look is
+  // written into the file (format 2), so changing it is an unsaved change.
+  savedLook: `${themes.defaultStyle}|${themes.defaultColor}`,
   background: 'checker',
   activeTab: 'look', // 'element' | 'look'
   prevSelCount: 0,
@@ -186,6 +189,17 @@ const view = new CanvasView({
 // ---------------------------------------------------------------------------
 // Messages
 // ---------------------------------------------------------------------------
+
+/** The look chosen on the screen, written into exported files. */
+function currentLook() {
+  return { style: app.styleId, color: app.colorId };
+}
+
+/** Unsaved: the layout changed, or the look changed for a layout that can be exported. */
+function isDirty() {
+  if (app.state.dirty) return true;
+  return app.state.doc.elements.length > 0 && `${app.styleId}|${app.colorId}` !== app.savedLook;
+}
 
 function say(key, params = {}, error = false) {
   app.message = { key, params, error };
@@ -702,9 +716,10 @@ function render() {
   $('header-device-badge').textContent = tr(`device.short.${doc.device}`);
   $('header-device-badge').title = tr(`device.${doc.device}`);
   const badge = $('dirty-badge');
-  badge.textContent = tr(state.dirty ? 'status.unsaved' : 'status.saved');
-  badge.title = state.dirty ? tr('status.unsavedHint') : '';
-  badge.classList.toggle('dirty', state.dirty);
+  const dirty = isDirty();
+  badge.textContent = tr(dirty ? 'status.unsaved' : 'status.saved');
+  badge.title = dirty ? tr('status.unsavedHint') : '';
+  badge.classList.toggle('dirty', dirty);
 
   // Export button: disabled while canvas is empty so the primary accent only lights up when exportable
   const exportBtn = $('btn-export');
@@ -1136,7 +1151,7 @@ let pendingContinue = null;
 
 /** Ask before losing unsaved changes; `proceed` runs when it is fine to continue. */
 function guardUnsaved(proceed) {
-  if (!app.state.dirty) {
+  if (!isDirty()) {
     proceed();
     return;
   }
@@ -1254,9 +1269,26 @@ async function loadDroppedOrPickedFile(file) {
   }
   app.draftDecided = true;
   app.state.reset(r.layout);
+  // A format-2 file brings its look. A style or colour this editor does not
+  // have is not an error: the nearest available look is shown.
+  let lookMissing = false;
+  if (r.look) {
+    if (themes.styles.some((s) => s.id === r.look.style)) {
+      app.styleId = r.look.style;
+      app.colorId = resolveColorId(themes, app.styleId, r.look.color);
+      lookMissing = app.colorId !== r.look.color;
+    } else {
+      lookMissing = true;
+    }
+  }
+  app.savedLook = lookMissing ? '' : `${app.styleId}|${app.colorId}`;
   dismissStart();
   fitZoom();
-  say('msg.opened', { file: file.name });
+  if (lookMissing) {
+    say('msg.openedLookMissing', { file: file.name, style: r.look.style, color: r.look.color });
+  } else {
+    say('msg.opened', { file: file.name });
+  }
 }
 
 $('file-input').addEventListener('change', async () => {
@@ -1296,7 +1328,8 @@ window.addEventListener('drop', (ev) => {
 
 /** Export (download). Returns true when the file was handed to the browser. */
 function doExport({ showSteps = true } = {}) {
-  const result = exportBytes(app.state.doc);
+  const look = currentLook();
+  const result = exportBytes(app.state.doc, look);
   if (!result.ok) {
     showErrorDialog('error.title.export', formatError(result.error, app.lang, layoutContext(app.state.doc), 'file'));
     return false;
@@ -1318,6 +1351,7 @@ function doExport({ showSteps = true } = {}) {
     return false;
   }
   app.state.markSaved();
+  app.savedLook = `${look.style}|${look.color}`;
   say('msg.exported', { file: name });
   if (showSteps && !app.exportedOnce) openDialog($('dlg-obs'));
   app.exportedOnce = true;
@@ -1841,7 +1875,7 @@ function updateGamepadLoop() {
 
 // Unsaved changes: the browser asks before the tab is closed.
 window.addEventListener('beforeunload', (ev) => {
-  if (app.state.dirty) {
+  if (isDirty()) {
     ev.preventDefault();
     ev.returnValue = '';
   }
