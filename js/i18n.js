@@ -173,6 +173,7 @@ const ja = {
   'sel.inputNote': 'ブラウザで取れないキー（Windows キーなど）は一覧から選んでください。',
   'sel.inputNotePad': 'ブラウザで取れないボタン（HOME ボタンなど）は一覧から選んでください。',
   'sel.notCapturable': '（一覧からのみ）',
+  'sel.minPlugin': '（v{v} 以降）',
   'sel.sampleNote': '同じ入力の部品はすべて一緒に光ります。',
   'preview.note': 'スタイルとカラーは書き出すファイルに入ります（OBS で変えることもできます）。確認用背景・押下状態は保存しません。',
   'preview.paidNote': '有料スキンは従来どおり固定レイアウトで利用できます。カスタム配置では無料の通常版・透過版を使用します。',
@@ -286,6 +287,7 @@ const ja = {
   'group.padStick': 'スティック押し込み',
   'group.padDpad': '十字キー',
   'group.padArcadeStick': 'アケコンレバー',
+  'group.padExtra': '追加ボタン',
   // Locations in error messages
   'where.root': 'ファイル全体',
   'where.formatVersion': '形式版（formatVersion）',
@@ -522,6 +524,7 @@ const en = {
   'sel.inputNote': 'Keys the browser cannot read (such as the Windows keys) are chosen from the list.',
   'sel.inputNotePad': 'Buttons the browser cannot read (such as the Home / Guide button) are chosen from the list.',
   'sel.notCapturable': '(list only)',
+  'sel.minPlugin': '(v{v}+)',
   'sel.sampleNote': 'All elements with the same input light together.',
   'preview.note': 'The style and colour are saved in the exported file (you can still change them in OBS). The preview background and pressed state are not saved.',
   'preview.paidNote': 'Paid skins keep working with their fixed layouts. Custom layouts use the free Standard and Liquid Glass styles.',
@@ -635,6 +638,7 @@ const en = {
   'group.padStick': 'Stick clicks',
   'group.padDpad': 'D-pad',
   'group.padArcadeStick': 'Arcade stick',
+  'group.padExtra': 'Extra buttons',
   'where.root': 'the file',
   'where.formatVersion': 'the format version (formatVersion)',
   'where.name': 'the layout name (name)',
@@ -714,6 +718,18 @@ export function t(lang, key, params = {}) {
   const table = MESSAGES[lang] ?? MESSAGES.ja;
   const text = table[key] ?? MESSAGES.ja[key] ?? key;
   return text.replace(/\{(\w+)\}/g, (m, name) => (params[name] !== undefined ? String(params[name]) : m));
+}
+
+/**
+ * Marker after an input's name in the input lists: "(list only)" when the
+ * browser cannot detect it, "(v0.6.0+)" when it needs a newer plugin
+ * (`minPlugin`). Empty for ordinary inputs; otherwise starts with a space.
+ */
+export function inputMarker(lang, input) {
+  let out = '';
+  if (input?.browser && !input.browser.capturable) out += ` ${t(lang, 'sel.notCapturable')}`;
+  if (typeof input?.minPlugin === 'string') out += ` ${t(lang, 'sel.minPlugin', { v: input.minPlugin })}`;
+  return out;
 }
 
 /** Language from the browser's preferred languages: Japanese for "ja*", otherwise English. */

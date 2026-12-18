@@ -34,9 +34,9 @@ import {
   resolveColorId,
   styleDefs,
 } from './editor/render.js';
-import { EDITOR_VERSION, PLUGIN_SUPPORT, SUPPORTED_FORMAT_VERSION } from './editor/version.js';
+import { EDITOR_VERSION, PLUGIN_SUPPORT, SUPPORTED_FORMAT_VERSION, requiredPlugin } from './editor/version.js';
 import { LIMITS, codePointLength, parseLayout } from './format/layout-format.js';
-import { LANGUAGES, detectLanguage, fileContext, formatError, layoutContext, t } from './i18n.js';
+import { LANGUAGES, detectLanguage, fileContext, formatError, inputMarker, layoutContext, t } from './i18n.js';
 import { CanvasView } from './ui/canvas-view.js';
 
 const $ = (id) => document.getElementById(id);
@@ -395,7 +395,9 @@ function renderInlineSearchResults() {
     cap.textContent = defaultLabelFor(input.id, app.state.keyboardLayout) || input.name[app.lang];
     const name = document.createElement('span');
     name.className = 'search-result-name';
-    name.textContent = input.name[app.lang];
+    name.textContent = input.minPlugin
+      ? `${input.name[app.lang]} ${tr('sel.minPlugin', { v: input.minPlugin })}`
+      : input.name[app.lang];
     const plus = document.createElement('span');
     plus.className = 'search-result-plus';
     plus.setAttribute('aria-hidden', 'true');
@@ -479,10 +481,12 @@ function renderKeyPicker() {
         const displayName = input.name[app.lang];
         cap.textContent = capText || displayName;
         card.appendChild(cap);
-        if (capText && capText.toLowerCase() !== displayName.toLowerCase()) {
+        const minPlugin = input.minPlugin ? tr('sel.minPlugin', { v: input.minPlugin }) : '';
+        const showName = capText && capText.toLowerCase() !== displayName.toLowerCase();
+        if (showName || minPlugin) {
           const name = document.createElement('span');
           name.className = 'picker-key-name';
-          name.textContent = displayName;
+          name.textContent = [showName ? displayName : '', minPlugin].filter(Boolean).join(' ');
           card.appendChild(name);
         }
         const count = app.pickerAddedMap.get(input.id) ?? 0;
@@ -538,14 +542,20 @@ function applyStaticTexts() {
   $('version-info').textContent = `v${EDITOR_VERSION} · F${SUPPORTED_FORMAT_VERSION}`;
   $('version-info').title = versions;
   $('help-versions').textContent = versions;
-  $('obs-requires').textContent = tr('dlg.obs.requires', { plugin, old: PLUGIN_SUPPORT.currentWithoutSupport });
+  updateObsRequires();
   app.selectCache = {};
   if (app.startVisible) renderStartOverlay();
 }
 
+/** "OBS で読み込む手順": the plugin version this layout needs (newest minPlugin of its inputs). */
+function updateObsRequires() {
+  const need = requiredPlugin(app.state?.doc?.elements, INPUTS);
+  const plugin = tr(need.released ? 'version.pluginReleased' : 'version.pluginPlanned', { v: need.version });
+  $('obs-requires').textContent = tr('dlg.obs.requires', { plugin, old: need.old });
+}
+
 function inputOptionText(input) {
-  const marker = input.browser.capturable ? '' : ` ${tr('sel.notCapturable')}`;
-  return `${input.name[app.lang]} — ${input.id}${marker}`;
+  return `${input.name[app.lang]} — ${input.id}${inputMarker(app.lang, input)}`;
 }
 
 /** Fill a <select> with the inputs of a device, grouped (optionally filtered by search query). */
@@ -1136,6 +1146,7 @@ const commands = {
 function openDialog(dlg) {
   if (app.modes.mode === MODES.ASSIGN || app.modes.mode === MODES.PRESS_TEST) app.modes.setMode(MODES.EDIT);
   view.finishDrag();
+  if (dlg.id === 'dlg-obs') updateObsRequires();
   if (!dlg.open) dlg.showModal();
 }
 
